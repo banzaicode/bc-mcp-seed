@@ -1,0 +1,28 @@
+{
+  "name": "@banzaicode/mcp-openclaw-bridge-template",
+  "version": "0.1.0",
+  "private": true,
+  "description": "OpenClaw plugin bridge template for stdio MCP servers",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.json",
+    "test": "tsx --test test/config.test.ts test/mcp-client.test.ts test/index.test.ts"
+  },
+  "dependencies": {
+    "@sinclair/typebox": "0.34.48"
+  },
+  "devDependencies": {
+    "@types/node": "24.6.0",
+    "tsx": "4.20.6",
+    "typescript": "5.9.3"
+  },
+  "openclaw": {
+    "extensions": [
+      "./src/index.ts"
+    ]
+  }
+}

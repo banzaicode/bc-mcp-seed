@@ -1,0 +1,94 @@
+name: deploy-openclaw-plugin
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target environment"
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+      apply_openclaw_commands:
+        description: "Run install/enable/restart on OpenClaw"
+        required: true
+        default: false
+        type: boolean
+
+jobs:
+  deploy_plugin:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+    env:
+      DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+      OPENCLAW_PLUGIN_DEPLOY_DIR: ${{ vars.OPENCLAW_PLUGIN_DEPLOY_DIR }}
+      OPENCLAW_PLUGIN_ID: ${{ vars.OPENCLAW_PLUGIN_ID }}
+      OPENCLAW_CLI_BIN: ${{ vars.OPENCLAW_CLI_BIN }}
+      OPENCLAW_MCP_COMMAND: ${{ vars.OPENCLAW_MCP_COMMAND }}
+      OPENCLAW_CONFIG_PATH: ${{ vars.OPENCLAW_CONFIG_PATH }}
+      INFRA_REPO: ${{ vars.INFRA_REPO || 'banzaicode/bc-mcp-infra' }}
+      INFRA_REPO_REF: ${{ vars.INFRA_REPO_REF || 'main' }}
+      INFRA_MODULE_PATH: ${{ vars.INFRA_MODULE_PATH || 'modules/mcp/seed' }}
+      DEPLOY_SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+      DEPLOY_SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}
+      INFRA_REPO_READ_TOKEN: ${{ secrets.INFRA_REPO_READ_TOKEN }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate required vars and secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          required_values=(
+            DEPLOY_HOST
+            DEPLOY_USER
+            OPENCLAW_PLUGIN_DEPLOY_DIR
+            DEPLOY_SSH_PRIVATE_KEY
+            DEPLOY_SSH_KNOWN_HOSTS
+            INFRA_REPO
+            INFRA_REPO_REF
+            INFRA_MODULE_PATH
+            INFRA_REPO_READ_TOKEN
+          )
+
+          for key in "${required_values[@]}"; do
+            value="${!key:-}"
+            if [[ -z "$value" ]]; then
+              echo "Missing required configuration: $key"
+              exit 1
+            fi
+          done
+
+      - name: Checkout infra deploy module
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.INFRA_REPO }}
+          ref: ${{ env.INFRA_REPO_REF }}
+          token: ${{ env.INFRA_REPO_READ_TOKEN }}
+          path: .infra
+
+      - name: Validate infra deploy module
+        shell: bash
+        run: |
+          set -euo pipefail
+          script=".infra/${INFRA_MODULE_PATH}/deploy-openclaw-plugin.sh"
+          if [[ ! -x "$script" ]]; then
+            echo "Infra module script not found or not executable: $script"
+            exit 1
+          fi
+
+      - name: Run deploy via infra module
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./.infra/${INFRA_MODULE_PATH}/deploy-openclaw-plugin.sh
+        env:
+          TARGET_REPO_DIR: ${{ github.workspace }}
+          OPENCLAW_PLUGIN_SOURCE_DIR: openclaw-bridge
+          APPLY_OPENCLAW_COMMANDS: ${{ inputs.apply_openclaw_commands }}

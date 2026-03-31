@@ -1,0 +1,20 @@
+# Build outputs
+bin/
+obj/
+artifacts/
+
+# Node outputs
+node_modules/
+openclaw-bridge/node_modules/
+openclaw-bridge/dist/
+
+# Environment files
+.env
+.env.local
+
+# IDE artifacts
+.vscode/
+.idea/
+*.suo
+*.user
+.codex

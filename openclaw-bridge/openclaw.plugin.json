@@ -1,0 +1,73 @@
+{
+  "id": "mcp-openclaw-bridge-template",
+  "kind": "tool",
+  "uiHints": {
+    "mcpCommand": {
+      "label": "MCP Command",
+      "placeholder": "/opt/mcp-openclaw-bridge-template/run-mcp-stdio.sh",
+      "help": "Absolute path to the MCP stdio wrapper command."
+    },
+    "mcpArgs": {
+      "label": "MCP Args",
+      "help": "Optional arguments for MCP process startup.",
+      "advanced": true
+    },
+    "initializeTimeoutMs": {
+      "label": "Initialize Timeout (ms)",
+      "placeholder": "10000",
+      "advanced": true
+    },
+    "requestTimeoutMs": {
+      "label": "Request Timeout (ms)",
+      "placeholder": "20000",
+      "advanced": true
+    },
+    "protocolVersion": {
+      "label": "Protocol Version",
+      "placeholder": "2024-11-05",
+      "advanced": true
+    },
+    "mcpEnv": {
+      "label": "MCP Env",
+      "help": "Optional map of environment variables to pass to the MCP process.",
+      "advanced": true
+    }
+  },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "mcpCommand": {
+        "type": "string",
+        "minLength": 1
+      },
+      "mcpArgs": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "initializeTimeoutMs": {
+        "type": "number",
+        "minimum": 1000,
+        "maximum": 120000
+      },
+      "requestTimeoutMs": {
+        "type": "number",
+        "minimum": 1000,
+        "maximum": 120000
+      },
+      "protocolVersion": {
+        "type": "string",
+        "minLength": 1
+      },
+      "mcpEnv": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string"
+        }
+      }
+    },
+    "required": []
+  }
+}

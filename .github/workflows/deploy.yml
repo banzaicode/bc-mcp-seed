@@ -1,0 +1,96 @@
+name: deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target environment"
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+    env:
+      DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+      DEPLOY_DIR: ${{ vars.DEPLOY_DIR }}
+      MCP_TEMPLATE_LOG_LEVEL: ${{ vars.MCP_TEMPLATE_LOG_LEVEL }}
+      MCP_TEMPLATE_EXTRA_ENV: ${{ vars.MCP_TEMPLATE_EXTRA_ENV }}
+      INFRA_REPO: ${{ vars.INFRA_REPO || 'banzaicode/bc-mcp-infra' }}
+      INFRA_REPO_REF: ${{ vars.INFRA_REPO_REF || 'main' }}
+      INFRA_MODULE_PATH: ${{ vars.INFRA_MODULE_PATH || 'modules/mcp/seed' }}
+      DEPLOY_SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+      DEPLOY_SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}
+      INFRA_REPO_READ_TOKEN: ${{ secrets.INFRA_REPO_READ_TOKEN }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate required vars and secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          required_values=(
+            DEPLOY_HOST
+            DEPLOY_USER
+            DEPLOY_DIR
+            DEPLOY_SSH_PRIVATE_KEY
+            DEPLOY_SSH_KNOWN_HOSTS
+            INFRA_REPO
+            INFRA_REPO_REF
+            INFRA_MODULE_PATH
+            INFRA_REPO_READ_TOKEN
+          )
+
+          for key in "${required_values[@]}"; do
+            value="${!key:-}"
+            if [[ -z "$value" ]]; then
+              echo "Missing required configuration: $key"
+              exit 1
+            fi
+          done
+
+      - name: Checkout infra deploy module
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.INFRA_REPO }}
+          ref: ${{ env.INFRA_REPO_REF }}
+          token: ${{ env.INFRA_REPO_READ_TOKEN }}
+          path: .infra
+
+      - name: Validate infra deploy module
+        shell: bash
+        run: |
+          set -euo pipefail
+          script=".infra/${INFRA_MODULE_PATH}/deploy-mcp.sh"
+          if [[ ! -x "$script" ]]; then
+            echo "Infra module script not found or not executable: $script"
+            exit 1
+          fi
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Run deploy via infra module
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./.infra/${INFRA_MODULE_PATH}/deploy-mcp.sh
+        env:
+          TARGET_REPO_DIR: ${{ github.workspace }}
+          DOTNET_SOLUTION: Mcp.OpenClaw.Template.sln
+          DOTNET_PROJECT: src/Mcp.OpenClaw.Template/Mcp.OpenClaw.Template.csproj
+          MCP_BINARY_NAME: Mcp.OpenClaw.Template
+          MCP_SERVICE_NAME: mcp-openclaw-bridge-template.service
+          MCP_WRAPPER_NAME: run-mcp-stdio.sh
+          MCP_PROTOCOL_VERSION: "2024-11-05"
